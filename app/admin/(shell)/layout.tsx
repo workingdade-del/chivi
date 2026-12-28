@@ -20,15 +20,17 @@ export default async function AdminShellLayout({ children }: { children: React.R
   const settings = await getSystemSettings();
 
   return (
-    <div className="h-screen bg-app-admin flex flex-col">
+    <div className="h-screen supports-[height:100dvh]:h-dvh bg-app-admin flex flex-col print:!h-auto print:block print:bg-white">
       <RegisterServiceWorker scope="admin" />
       <InboundMessageNotifier />
-      <PauseBanner initial={settings} />
-      <div className="flex-1 min-h-0 flex">
+      <div className="flex-none print:hidden">
+        <PauseBanner initial={settings} />
+      </div>
+      <div className="flex-1 min-h-0 flex print:block">
         <Sidebar />
-        <div className="flex-1 min-w-0 min-h-0 flex flex-col">
+        <div className="flex-1 min-w-0 min-h-0 flex flex-col print:block">
           <TopBar initialPaused={settings.isPaused} />
-          <div className="flex-1 min-h-0 overflow-y-auto px-7 pt-6 pb-8">{children}</div>
+          <div className="flex-1 min-h-0 overflow-y-auto px-3 md:px-7 pt-4 md:pt-6 pb-8 print:overflow-visible print:p-0">{children}</div>
         </div>
       </div>
     </div>

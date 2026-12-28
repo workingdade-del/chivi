@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutGrid, ClipboardList, MessagesSquare, Bike, UtensilsCrossed, BarChart3, Users, Boxes, Receipt, Megaphone, Settings, Wallet } from "lucide-react";
+import { LayoutGrid, ClipboardList, MessagesSquare, Bike, UtensilsCrossed, BarChart3, Users, Boxes, Receipt, Megaphone, Settings, Wallet, CalendarRange } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useUnreadConversations } from "@/lib/hooks/useUnreadConversations";
 import { Button } from "@/components/shared/Button";
@@ -19,6 +19,7 @@ const NAV = [
   { href: "/admin/marketing", label: "Marketing", icon: Megaphone, match: (p: string) => p.startsWith("/admin/marketing") },
   { href: "/admin/reports", label: "Rapports", icon: BarChart3, match: (p: string) => p.startsWith("/admin/reports") },
   { href: "/admin/finance", label: "Finance", icon: Wallet, match: (p: string) => p.startsWith("/admin/finance") },
+  { href: "/admin/bilan", label: "Bilan annuel", icon: CalendarRange, match: (p: string) => p.startsWith("/admin/bilan") },
   { href: "/admin/clients", label: "Clients", icon: Users, match: (p: string) => p.startsWith("/admin/clients") },
   { href: "/admin/settings", label: "Paramètres", icon: Settings, match: (p: string) => p.startsWith("/admin/settings") },
 ];
@@ -29,6 +30,15 @@ export function Sidebar() {
   const [pendingCount, setPendingCount] = useState(0);
   const [email, setEmail] = useState("");
   const unreadConversations = useUnreadConversations();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Téléphone : le menu est un tiroir ouvert par le bouton de la barre du haut.
+  useEffect(() => {
+    const open = () => setMobileOpen(true);
+    window.addEventListener("chivi:admin-menu", open);
+    return () => window.removeEventListener("chivi:admin-menu", open);
+  }, []);
+  useEffect(() => setMobileOpen(false), [pathname]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -62,7 +72,11 @@ export function Sidebar() {
   }
 
   return (
-    <div className="flex-none w-[236px] bg-maroon flex flex-col p-3.5 box-border">
+    <>
+    {mobileOpen && <div className="fixed inset-0 z-40 bg-black/40 md:hidden print:hidden" onClick={() => setMobileOpen(false)} />}
+    <div
+      className={`${mobileOpen ? "flex" : "hidden"} md:flex print:hidden fixed inset-y-0 left-0 z-50 md:static md:z-auto overflow-y-auto flex-none w-[236px] bg-maroon flex-col p-3.5 box-border`}
+    >
       <div className="flex items-center gap-2.5 px-2 pb-5">
         <div
           className="w-[120px] h-9 bg-left bg-contain bg-no-repeat"
@@ -114,5 +128,6 @@ export function Sidebar() {
         </div>
       </Button>
     </div>
+    </>
   );
 }

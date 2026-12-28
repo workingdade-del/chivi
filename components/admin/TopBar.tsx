@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Search } from "lucide-react";
+import { Menu, Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 const TITLES: { match: (p: string) => boolean; title: string; sub: string }[] = [
@@ -15,6 +15,7 @@ const TITLES: { match: (p: string) => boolean; title: string; sub: string }[] = 
   { match: (p) => p.startsWith("/admin/stocks"), title: "Stocks", sub: "Inventaire, alertes et mouvements" },
   { match: (p) => p.startsWith("/admin/marketing"), title: "Marketing", sub: "Newsletter et notifications clients" },
   { match: (p) => p.startsWith("/admin/reports"), title: "Rapport financier", sub: "Revenus, coûts et marges" },
+  { match: (p) => p.startsWith("/admin/bilan"), title: "Bilan annuel", sub: "Loyverse et plateforme CHIVI" },
   { match: (p) => /^\/admin\/clients\/[^/]+$/.test(p), title: "Fiche client", sub: "Historique et dépenses" },
   { match: (p) => p.startsWith("/admin/clients"), title: "Clients", sub: "Profils créés automatiquement via WhatsApp" },
 ];
@@ -41,13 +42,21 @@ export function TopBar({ initialPaused = false }: { initialPaused?: boolean }) {
   }, []);
 
   return (
-    <div className="flex-none h-[66px] border-b border-[#e6dcc6] flex items-center justify-between px-7">
-      <div>
+    <div className="flex-none h-[66px] border-b border-[#e6dcc6] flex items-center justify-between gap-2 px-3 md:px-7 print:hidden">
+      <button
+        type="button"
+        onClick={() => window.dispatchEvent(new Event("chivi:admin-menu"))}
+        className="md:hidden flex-none w-11 h-11 rounded-xl bg-white border border-[#e6dcc6] flex items-center justify-center text-maroon"
+        aria-label="Ouvrir le menu"
+      >
+        <Menu size={22} />
+      </button>
+      <div className="min-w-0 mr-auto">
         <div className="font-display text-xl text-maroon uppercase tracking-wide leading-none">{title}</div>
         <div className="text-xs text-[#9a8b78] mt-[3px]">{sub}</div>
       </div>
       <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2 bg-white border border-[#e6dcc6] rounded-full px-3.5 py-2 text-[#8a7f6e] text-sm w-[230px]">
+        <div className="hidden md:flex items-center gap-2 bg-white border border-[#e6dcc6] rounded-full px-3.5 py-2 text-[#8a7f6e] text-sm w-[230px]">
           <Search size={15} strokeWidth={2} />
           Rechercher…
         </div>
