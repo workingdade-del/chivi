@@ -123,6 +123,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     return NextResponse.json({ error: updateError.message }, { status: 500 });
   }
 
+  // Le montant de la vente Finance suit le sous-total en base (migration 0055).
+  // La date, elle, est synchronisée ici :
   // Le trigger Finance (orders_create_sales_transaction) ne se redéclenche
   // que sur INSERT ou changement de statut — modifier created_at ici ne le
   // refait PAS tourner, donc la transaction "Ventes" déjà générée (si la

@@ -7,12 +7,9 @@ import { estMembreEquipe } from "@/lib/supabase/staff";
  * policy RLS de DELETE pour "authenticated" (uniquement select/update) —
  * passage obligé par le service role, comme les autres écritures
  * bloquées par RLS dans ce projet. order_items/order_supplements/
- * order_assignments partent en cascade (FK on delete cascade) ; la
- * finance_transaction éventuellement générée par le trigger
- * "livree" N'EST PAS supprimée (source_id devient une référence
- * orpheline mais reste visible en historique — voir migration 0041,
- * les transactions générées ne suivent pas de cascade de suppression
- * explicite).
+ * order_assignments partent en cascade (FK on delete cascade) ; la vente
+ * Finance liée est supprimée par la base, qui la journalise dans
+ * finance_sync_log (migration 0055).
  */
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   const authClient = createServerAuthClient();
