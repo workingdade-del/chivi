@@ -31,7 +31,9 @@ const ATTENDU_UNITES = 851;
 const APPLY = process.argv.includes("--apply");
 const lire = (chemin) => readFileSync(new URL(chemin, import.meta.url), "utf-8");
 
-for (const line of lire("../.env.local").split("\n")) {
+// IMPORT_ENV_FILE (chemin absolu) permet de viser un autre projet, par exemple le test.
+const FICHIER_ENV = process.env.IMPORT_ENV_FILE || "../.env.local";
+for (const line of lire(FICHIER_ENV).split("\n")) {
   const match = line.match(/^([A-Z0-9_]+)=(.*)$/);
   if (match) process.env[match[1]] = match[2].trim().replace(/^["']|["']$/g, "");
 }
@@ -92,7 +94,7 @@ const jours = lireCsv("../data/loyverse/sales-summary-2026-01-01-2026-07-31.csv"
   .map((l) => ({ ...l, date: iso(l.Date) }))
   .filter((l) => l.date >= DEBUT && l.date <= FIN);
 
-console.log(`Base visée par .env.local : ${process.env.NEXT_PUBLIC_SUPABASE_URL}`);
+console.log(`Base visée par ${FICHIER_ENV} : ${process.env.NEXT_PUBLIC_SUPABASE_URL}`);
 console.log(APPLY ? "Mode : ÉCRITURE (--apply)\n" : "Mode : contrôles seuls, rien ne sera écrit\n");
 console.log("Ventes par jour");
 for (const [colonne, attendu] of Object.entries(ATTENDU_JOUR)) controle(colonne, somme(jours, colonne), attendu);
