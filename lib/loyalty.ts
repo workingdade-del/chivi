@@ -25,8 +25,8 @@ export async function loadLoyaltyRates(client?: SupabaseClient<Database>): Promi
 
 /** Points estimés d'une ligne (déjà nette de réduction) — même taux que le trigger : taux produit sinon global. */
 export function pointsForLine(line: { product_id: string | null; line_total: number }, rates: LoyaltyRates): number {
-  const rate = (line.product_id && rates.productRates.get(line.product_id)) ?? rates.defaultRate;
-  return line.line_total * rate;
+  const tauxProduit = line.product_id ? rates.productRates.get(line.product_id) : undefined;
+  return line.line_total * (tauxProduit ?? rates.defaultRate);
 }
 
 export interface LoyaltyTransaction {
