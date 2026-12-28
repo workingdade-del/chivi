@@ -223,10 +223,13 @@ begin
     select jour, 'plateforme', sum(subtotal)::numeric from commandes group by jour
   ),
   depenses as (
-    select t.date, t.amount, coalesce(t.category, 'autre') as categorie
+    select t.date, t.amount, coalesce(t.category, 'autre') as categorie,
+           a.type = 'dettes' as a_credit
     from finance_transactions t
     join finance_accounts a on a.id = t.account_id
-    where t.type = 'sortie' and a.type <> 'dettes'
+    -- Sur le compte « Dettes », seules les vraies dépenses (achats à crédit) comptent,
+    -- pas les prêts saisis à la main.
+    where t.type = 'sortie' and (a.type <> 'dettes' or t.source_type = 'expense')
       and t.date between greatest(v_debut_annee, v_bascule) and v_fin_annee
   ),
   t_lv as (
@@ -252,7 +255,11 @@ begin
            sum(net)::numeric as total_lignes
     from lignes
   ),
-  t_dep as (select sum(amount)::numeric as total from depenses),
+  t_dep as (
+    select sum(amount)::numeric as total,
+           (sum(amount) filter (where a_credit))::numeric as credit
+    from depenses
+  ),
   mois as (
     select m,
            make_date(annee, m, 1) as debut,
@@ -298,6 +305,7 @@ begin
         'couverture_cout_plateforme_pct',
           case when t_cout.total_lignes > 0 then round(coalesce(t_cout.base_marge, 0) * 100 / t_cout.total_lignes) end,
         'depenses', t_dep.total,
+        'depenses_credit', t_dep.credit,
         'benefice_net', case when t_pf.nettes is not null and t_dep.total is not null then t_pf.nettes - t_dep.total end,
         'commandes', nullif(t_pf.nb, 0),
         'jours_activite', (select nullif(count(distinct jour), 0) from jours where net > 0),
@@ -396,7 +404,12 @@ begin
     ), '[]'::jsonb),
     'paiements', coalesce((
       select jsonb_agg(jsonb_build_object('mode', p.payment_method, 'commandes', p.nb, 'ventes_nettes', p.net) order by p.net desc)
-      from (select payment_method, count(*) as nb, sum(subtotal) as net from commandes group by payment_method) p
+      -- Même règle que les heures : les saisies a posteriori ont un mode par défaut, non fiable.
+      from (
+        select payment_method, count(*) as nb, sum(subtotal) as net
+        from commandes where source in ('flow', 'staff_manual')
+        group by payment_method
+      ) p
     ), '[]'::jsonb),
     -- Seules les commandes saisies en direct ont une heure réelle : les saisies
     -- a posteriori (admin, journal WhatsApp) portent l'heure de la saisie.

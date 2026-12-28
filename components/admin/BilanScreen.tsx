@@ -201,7 +201,7 @@ export function BilanScreen({ bilan, annees }: { bilan: BilanData; annees: numbe
       valeur: t.marge_brute.total === null ? "coûts non saisis" : fcfa(t.marge_brute.total),
       sous: margePct !== null ? `${margePct} % de la période fiable` : undefined,
     },
-    { titre: "Dépenses", valeur: fcfa(t.depenses), sous: depuis },
+    { titre: "Dépenses", valeur: fcfa(t.depenses), sous: t.depenses_credit ? `dont payées à crédit : ${fcfa(t.depenses_credit)}` : depuis },
     { titre: "Bénéfice net", valeur: fcfa(t.benefice_net), sous: `ventes moins dépenses, ${depuis}` },
     { titre: "Jours d'activité", valeur: nb(t.jours_activite), sous: t.moyenne_jour !== null ? `${fcfa(t.moyenne_jour)} par jour en moyenne` : undefined },
     { titre: "Commandes", valeur: nb(t.commandes), sous: `${depuis} (Loyverse ne fournit pas les reçus)` },
@@ -254,6 +254,7 @@ export function BilanScreen({ bilan, annees }: { bilan: BilanData; annees: numbe
           ] as const
         ).map(([nom, v]) => [nom, v.loyverse, v.plateforme, v.total]),
         ["Dépenses", null, t.depenses, t.depenses],
+        ["dont payées à crédit", null, t.depenses_credit, t.depenses_credit],
         ["Bénéfice net", null, t.benefice_net, t.benefice_net],
         ["Jours d'activité", null, null, t.jours_activite],
         ["Commandes", null, t.commandes, t.commandes],
@@ -509,7 +510,11 @@ export function BilanScreen({ bilan, annees }: { bilan: BilanData; annees: numbe
               </div>
               <div>
                 <h3 className="font-bold text-base text-ink mb-1">Modes de paiement</h3>
-                <Tableau entetes={["Mode", "Cmd", "Ventes"]} lignes={bilan.paiements.map((p) => [PAIEMENTS[p.mode] ?? p.mode, nb(p.commandes), fcfa(p.ventes_nettes)])} />
+                <Tableau
+                  entetes={["Mode", "Cmd", "Ventes"]}
+                  lignes={bilan.paiements.map((p) => [PAIEMENTS[p.mode] ?? p.mode, nb(p.commandes), fcfa(p.ventes_nettes)])}
+                  vide="Non disponible : les commandes ont été saisies après coup, avec un mode par défaut."
+                />
               </div>
               <div>
                 <h3 className="font-bold text-base text-ink mb-1">Heures de commande</h3>
@@ -527,7 +532,7 @@ export function BilanScreen({ bilan, annees }: { bilan: BilanData; annees: numbe
             </div>
           </Section>
 
-          <Section titre="Dépenses et bénéfice net" note={`Module Finance, ${depuis}. Les prêts et dettes sont exclus.`}>
+          <Section titre="Dépenses et bénéfice net" note={`Module Finance, ${depuis}. Les achats à crédit sont inclus, les prêts exclus.`}>
             <Tableau
               entetes={["Mois", "Ventes plateforme", "Dépenses", "Bénéfice net"]}
               vide="Non disponible pour cette année."
@@ -540,6 +545,11 @@ export function BilanScreen({ bilan, annees }: { bilan: BilanData; annees: numbe
                   fcfa(m.plateforme !== null && m.depenses !== null ? m.plateforme - m.depenses : null),
                 ])}
             />
+            {!!t.depenses_credit && (
+              <p className="text-base text-ink mt-3">
+                Total des dépenses : {fcfa(t.depenses)}, dont payées à crédit : {fcfa(t.depenses_credit)}.
+              </p>
+            )}
             {bilan.depenses_categories.length > 0 && (
               <div className="mt-4">
                 <h3 className="font-bold text-base text-ink mb-1">Par catégorie</h3>

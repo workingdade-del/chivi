@@ -14,6 +14,40 @@ begin
   end if;
 end $$;
 
+-- 0) Photographie de l'état actuel, pour le retour en arrière (rollback/0053).
+create table if not exists public.equipe_securite_avant (
+  type text not null,
+  cle text not null,
+  donnees jsonb not null,
+  primary key (type, cle)
+);
+alter table public.equipe_securite_avant enable row level security;
+revoke all on public.equipe_securite_avant from anon, authenticated;
+
+insert into public.equipe_securite_avant (type, cle, donnees)
+select 'policy', schemaname || '.' || tablename || '.' || policyname,
+       jsonb_build_object('schema', schemaname, 'table', tablename, 'nom', policyname, 'qual', qual, 'check', with_check)
+from pg_policies
+where schemaname in ('public', 'storage')
+  and roles = array['authenticated']::name[]
+  and coalesce(qual, '') not like '%is_staff%'
+  and coalesce(with_check, '') not like '%is_staff%'
+on conflict do nothing;
+
+insert into public.equipe_securite_avant (type, cle, donnees)
+select 'fonction', p.oid::regprocedure::text,
+       jsonb_build_object(
+         'config', p.proconfig,
+         'public', has_function_privilege('public', p.oid, 'execute'),
+         'anon', has_function_privilege('anon', p.oid, 'execute'),
+         'authenticated', has_function_privilege('authenticated', p.oid, 'execute'))
+from pg_proc p
+where p.pronamespace = 'public'::regnamespace
+  and p.prosecdef
+  and p.proname <> 'is_staff'
+  and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+on conflict do nothing;
+
 -- 1) Toute policy réservée à "authenticated" (tables publiques et Storage)
 --    exige désormais is_staff(), en conservant sa condition d'origine
 --    (bucket, source_type = 'manual', etc.).

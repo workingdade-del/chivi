@@ -1,6 +1,7 @@
 // Usage: node scripts/create-staff-user.mjs <email> <password>
 // Crée (ou met à jour le mot de passe d'un) compte Supabase Auth utilisé
-// pour se connecter aux PWA Cuisine et Admin (RLS: authenticated = staff).
+// pour se connecter aux PWA Cuisine et Admin, et l'ajoute à l'équipe
+// (table equipe_membres : sans elle, un compte n'a accès à rien).
 import { createClient } from "@supabase/supabase-js";
 import { readFileSync } from "fs";
 
@@ -25,16 +26,22 @@ const supabase = createClient(
 const { data: existing } = await supabase.auth.admin.listUsers();
 const found = existing?.users.find((u) => u.email === email);
 
+let userId = found?.id;
 if (found) {
   const { error } = await supabase.auth.admin.updateUserById(found.id, { password });
   if (error) throw error;
   console.log(`Mot de passe mis à jour pour ${email}`);
 } else {
-  const { error } = await supabase.auth.admin.createUser({
+  const { data, error } = await supabase.auth.admin.createUser({
     email,
     password,
     email_confirm: true,
   });
   if (error) throw error;
-  console.log(`Compte staff créé pour ${email}`);
+  userId = data.user.id;
+  console.log(`Compte créé pour ${email}`);
 }
+
+const { error: equipeError } = await supabase.from("equipe_membres").upsert({ user_id: userId, nom: email });
+if (equipeError) throw equipeError;
+console.log(`${email} fait partie de l'équipe.`);

@@ -31,6 +31,8 @@ export interface BilanData {
     base_marge: ParSource;
     couverture_cout_plateforme_pct: N;
     depenses: N;
+    /** Part des dépenses payées à crédit (compte « Dettes »). */
+    depenses_credit: N;
     benefice_net: N;
     commandes: N;
     jours_activite: N;
