@@ -3,6 +3,7 @@ import { createClient as createServerAuthClient, createServiceClient } from "@/l
 import { sanitizeText } from "@/lib/sanitize";
 import { sendWhatsappText, sendDriverDeliveryAssignment, buildOrderConfirmationMessage, extractMessageId } from "@/lib/whatsapp";
 import type { OrderStatus, PaymentMethod } from "@/lib/supabase/types";
+import { estMembreEquipe } from "@/lib/supabase/staff";
 
 interface CreateItemPayload {
   productId: string | null;
@@ -34,7 +35,7 @@ export async function POST(req: NextRequest) {
     data: { user },
   } = await authClient.auth.getUser();
 
-  if (!user) {
+  if (!user || !(await estMembreEquipe(authClient))) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 

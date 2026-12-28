@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient as createServerAuthClient, createServiceClient } from "@/lib/supabase/server";
 import { sanitizeText } from "@/lib/sanitize";
+import { estMembreEquipe } from "@/lib/supabase/staff";
 
 interface UpdateItemPayload {
   productId: string | null;
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     data: { user },
   } = await authClient.auth.getUser();
 
-  if (!user) {
+  if (!user || !(await estMembreEquipe(authClient))) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 

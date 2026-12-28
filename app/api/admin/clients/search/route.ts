@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient as createServerAuthClient, createServiceClient } from "@/lib/supabase/server";
+import { estMembreEquipe } from "@/lib/supabase/staff";
 
 /**
  * Recherche de profils clients pour le picker de fusion (Admin → fiche
@@ -11,7 +12,7 @@ export async function GET(req: NextRequest) {
   const {
     data: { user },
   } = await authClient.auth.getUser();
-  if (!user) {
+  if (!user || !(await estMembreEquipe(authClient))) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 

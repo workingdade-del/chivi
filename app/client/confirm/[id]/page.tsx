@@ -21,7 +21,6 @@ interface OrderDetail {
 export default function ConfirmPage({ params }: { params: { id: string } }) {
   const router = useRouter();
   const [order, setOrder] = useState<OrderDetail | null>(null);
-  const [advancing, setAdvancing] = useState(false);
 
   const fetchOrder = useCallback(async () => {
     const res = await fetch(`/api/orders/${params.id}`);
@@ -54,13 +53,6 @@ export default function ConfirmPage({ params }: { params: { id: string } }) {
       supabase.removeChannel(channel);
     };
   }, [params.id, fetchOrder]);
-
-  async function advanceStatus() {
-    setAdvancing(true);
-    await fetch(`/api/orders/${params.id}/advance`, { method: "PATCH" });
-    await fetchOrder();
-    setAdvancing(false);
-  }
 
   if (!order) {
     return <div className="p-10 text-center text-ink/60">Chargement de la commande…</div>;
@@ -130,18 +122,9 @@ export default function ConfirmPage({ params }: { params: { id: string } }) {
           </div>
         </div>
 
-        {order.status !== "livree" && (
-          <button
-            onClick={advanceStatus}
-            disabled={advancing}
-            className="w-full mt-4 py-3.5 rounded-2xl border-2 border-amber bg-transparent text-maroon font-bold disabled:opacity-50"
-          >
-            Simuler l&apos;étape suivante ▸
-          </button>
-        )}
         <button
           onClick={() => router.push("/client/menu")}
-          className="w-full mt-2.5 py-3.5 rounded-2xl bg-maroon text-gold font-bold"
+          className="w-full mt-4 py-3.5 rounded-2xl bg-maroon text-gold font-bold"
         >
           Nouvelle commande
         </button>

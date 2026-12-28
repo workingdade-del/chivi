@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient as createServerAuthClient } from "@/lib/supabase/server";
 import { getBusinessProfilePhotoUrl, updateBusinessProfilePhoto } from "@/lib/whatsapp";
+import { estMembreEquipe } from "@/lib/supabase/staff";
 
 export async function GET() {
   const authClient = createServerAuthClient();
   const {
     data: { user },
   } = await authClient.auth.getUser();
-  if (!user) {
+  if (!user || !(await estMembreEquipe(authClient))) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 
@@ -20,7 +21,7 @@ export async function POST(req: NextRequest) {
   const {
     data: { user },
   } = await authClient.auth.getUser();
-  if (!user) {
+  if (!user || !(await estMembreEquipe(authClient))) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 

@@ -3,6 +3,7 @@ import { createClient as createServerAuthClient, createServiceClient } from "@/l
 import { normalizePhone, sendWhatsappMedia, extractMessageId } from "@/lib/whatsapp";
 import { getSignedMediaUrl, downloadStoredMedia, deleteStoredMedia, extensionFor } from "@/lib/whatsapp-media";
 import { convertToOggOpus, OGG_OPUS_MIME_TYPE } from "@/lib/audio-convert";
+import { estMembreEquipe } from "@/lib/supabase/staff";
 
 /**
  * Envoie un média déjà uploadé dans le bucket whatsapp-media (image, audio
@@ -14,7 +15,7 @@ export async function POST(req: NextRequest) {
     data: { user },
   } = await authClient.auth.getUser();
 
-  if (!user) {
+  if (!user || !(await estMembreEquipe(authClient))) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 

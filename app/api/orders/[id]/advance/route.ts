@@ -1,10 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createServiceClient } from "@/lib/supabase/server";
+import { createClient as createServerAuthClient, createServiceClient } from "@/lib/supabase/server";
 import { NEXT_STATUS } from "@/lib/order-status";
 import type { OrderStatus } from "@/lib/supabase/types";
+import { estMembreEquipe } from "@/lib/supabase/staff";
 
-/** Avance manuelle de statut pour la démo client (bouton "Simuler l'étape suivante"). */
+/** Avance manuelle de statut. Réservé à l'équipe : passer à « livrée » crée une vente et des points de fidélité. */
 export async function PATCH(_req: NextRequest, { params }: { params: { id: string } }) {
+  const authClient = createServerAuthClient();
+  const {
+    data: { user },
+  } = await authClient.auth.getUser();
+  if (!user || !(await estMembreEquipe(authClient))) {
+    return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
+  }
+
   const supabase = createServiceClient();
 
   const { data: order } = await supabase

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient as createServerAuthClient, createServiceClient } from "@/lib/supabase/server";
 import { sendWhatsappText, extractMessageId } from "@/lib/whatsapp";
+import { estMembreEquipe } from "@/lib/supabase/staff";
 
 const RECENT_DAYS = 30;
 
@@ -11,7 +12,7 @@ export async function POST(req: NextRequest) {
     data: { user },
   } = await authClient.auth.getUser();
 
-  if (!user) {
+  if (!user || !(await estMembreEquipe(authClient))) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 

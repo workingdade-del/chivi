@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient as createServerAuthClient, createServiceClient } from "@/lib/supabase/server";
 import { buildResumeMessage, sendWhatsappText, extractMessageId } from "@/lib/whatsapp";
+import { estMembreEquipe } from "@/lib/supabase/staff";
 
 /**
  * Rétablit le service et prévient par WhatsApp tous les clients qui ont
@@ -14,7 +15,7 @@ export async function POST() {
     data: { user },
   } = await authClient.auth.getUser();
 
-  if (!user) {
+  if (!user || !(await estMembreEquipe(authClient))) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 

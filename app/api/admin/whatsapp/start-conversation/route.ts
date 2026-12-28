@@ -9,6 +9,7 @@ import {
   NEW_CONVERSATION_TEMPLATE_NAME,
 } from "@/lib/whatsapp";
 import { findDriverByPhone } from "@/lib/drivers";
+import { estMembreEquipe } from "@/lib/supabase/staff";
 
 const SESSION_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest) {
     data: { user },
   } = await authClient.auth.getUser();
 
-  if (!user) {
+  if (!user || !(await estMembreEquipe(authClient))) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 

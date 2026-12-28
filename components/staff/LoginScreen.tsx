@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { estMembreEquipe } from "@/lib/supabase/staff";
 
 export function LoginScreen({ appName, redirectTo }: { appName: string; redirectTo: string }) {
   const router = useRouter();
@@ -19,6 +20,12 @@ export function LoginScreen({ appName, redirectTo }: { appName: string; redirect
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
       setError("Identifiants incorrects.");
+      setLoading(false);
+      return;
+    }
+    if (!(await estMembreEquipe(supabase))) {
+      await supabase.auth.signOut({ scope: "local" });
+      setError("Ce compte ne fait pas partie de l'équipe.");
       setLoading(false);
       return;
     }

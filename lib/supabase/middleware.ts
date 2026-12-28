@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { estMembreEquipe } from "@/lib/supabase/staff";
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -29,7 +30,7 @@ export async function updateSession(request: NextRequest) {
   const isStaffRoute = path.startsWith("/cuisine") || path.startsWith("/admin");
   const isLoginRoute = path === "/cuisine/login" || path === "/admin/login";
 
-  if (isStaffRoute && !isLoginRoute && !user) {
+  if (isStaffRoute && !isLoginRoute && (!user || !(await estMembreEquipe(supabase)))) {
     const app = path.startsWith("/admin") ? "admin" : "cuisine";
     const url = request.nextUrl.clone();
     url.pathname = `/${app}/login`;

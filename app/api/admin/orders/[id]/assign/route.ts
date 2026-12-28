@@ -11,6 +11,7 @@ import {
 } from "@/lib/whatsapp";
 import { getSignedMediaUrl } from "@/lib/whatsapp-media";
 import type { RawLocationInput } from "@/lib/location-confirmation";
+import { estMembreEquipe } from "@/lib/supabase/staff";
 
 const PAYMENT_LABELS: Record<string, string> = {
   cash_livraison: "Cash à la livraison",
@@ -84,7 +85,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     data: { user },
   } = await authClient.auth.getUser();
 
-  if (!user) {
+  if (!user || !(await estMembreEquipe(authClient))) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 

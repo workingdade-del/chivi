@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient as createServerAuthClient, createServiceClient } from "@/lib/supabase/server";
+import { estMembreEquipe } from "@/lib/supabase/staff";
 
 /** Relance une commande annulée — repasse au statut "reçue" et réintègre le flow normal. Staff uniquement. */
 export async function POST(_req: NextRequest, { params }: { params: { id: string } }) {
@@ -8,7 +9,7 @@ export async function POST(_req: NextRequest, { params }: { params: { id: string
     data: { user },
   } = await authClient.auth.getUser();
 
-  if (!user) {
+  if (!user || !(await estMembreEquipe(authClient))) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
 
