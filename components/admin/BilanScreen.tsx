@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { formatFcfa } from "@/lib/format";
 import type { BilanData, EtatMois, ParSource } from "@/lib/bilan";
+import { CARTE, MOIS, ND, Section, Tableau, dateLongue, fcfa, plus, texteCouverture } from "@/components/admin/bilan-ui";
+import { EnTeteResultat, SectionsDepenses, calculerResultat, moisSalaireAffiches } from "@/components/admin/BilanDepenses";
 
-const MOIS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
 const MOIS_COURTS = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
 const JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 const ETATS: Record<EtatMois, string> = {
@@ -22,28 +22,11 @@ const PAIEMENTS: Record<string, string> = {
   momo_livraison: "Mobile Money à la livraison",
   momo_avance: "Mobile Money d'avance",
 };
-const CATEGORIES: Record<string, string> = {
-  ingredients: "Ingrédients",
-  emballage: "Emballage",
-  transport: "Transport",
-  personnel: "Personnel",
-  autre: "Autre",
-};
-
 const COULEUR_LOYVERSE = "#e8b94a";
 const COULEUR_PLATEFORME = "#7C0000";
 const HACHURES = "repeating-linear-gradient(45deg,#d9d2c4 0 5px,#efeae0 5px 10px)";
-const ND = "non disponible";
-
-const fcfa = (v: number | null | undefined) => (v === null || v === undefined ? ND : formatFcfa(Math.round(v)));
 const nb = (v: number | null | undefined) => (v === null || v === undefined ? ND : v.toLocaleString("fr-FR"));
 const sansEmoji = (s: string) => s.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, "").trim();
-const plus = (a: number | null, b: number | null) => (a === null && b === null ? null : (a ?? 0) + (b ?? 0));
-
-function dateLongue(d: string, avecAnnee = false): string {
-  const [a, m, j] = d.split("-").map(Number);
-  return `${j === 1 ? "1er" : j} ${MOIS[m - 1].toLowerCase()}${avecAnnee ? ` ${a}` : ""}`;
-}
 
 interface Famille {
   famille: string;
@@ -69,48 +52,6 @@ function parPlat(lignes: BilanData["plats_plateforme"]) {
     m.set(l.plat, p);
   }
   return [...m.values()].sort((a, b) => b.ventes_nettes - a.ventes_nettes);
-}
-
-const CARTE = "bg-white border border-[#ece2cd] rounded-2xl p-4 md:p-5 print:break-inside-avoid";
-
-function Section({ titre, note, children }: { titre: string; note?: string; children: React.ReactNode }) {
-  return (
-    <section className={`${CARTE} mt-4`}>
-      <h2 className="font-bold text-lg text-ink">{titre}</h2>
-      {note && <p className="text-sm text-[#8a7f6e] mt-0.5">{note}</p>}
-      <div className="mt-3">{children}</div>
-    </section>
-  );
-}
-
-function Tableau({ entetes, lignes, vide }: { entetes: string[]; lignes: React.ReactNode[][]; vide?: string }) {
-  if (lignes.length === 0) return <p className="text-base text-[#8a7f6e]">{vide ?? "Non disponible."}</p>;
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-[15px]">
-        <thead>
-          <tr className="text-left text-sm text-[#8a7f6e] border-b border-[#efe6d3]">
-            {entetes.map((e, i) => (
-              <th key={e} className={`py-2 font-semibold ${i ? "text-right pl-3" : "pr-3"}`}>
-                {e}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {lignes.map((l, i) => (
-            <tr key={i} className="border-b border-[#f5efe1] last:border-0">
-              {l.map((c, j) => (
-                <td key={j} className={`py-2 ${j ? "text-right pl-3" : "pr-3 font-semibold text-ink"}`}>
-                  {c}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
 }
 
 function Legende({ grise }: { grise?: boolean }) {
@@ -169,6 +110,7 @@ function detail(v: ParSource): string {
 export function BilanScreen({ bilan, annees }: { bilan: BilanData; annees: number[] }) {
   const [onglet, setOnglet] = useState<"familles" | "articles">("familles");
   const [moisPlats, setMoisPlats] = useState(0); // 0 = toute la période plateforme
+  const [inclureEcarts, setInclureEcarts] = useState(false);
 
   const t = bilan.totaux;
   const r = bilan.reglages;
@@ -181,6 +123,7 @@ export function BilanScreen({ bilan, annees }: { bilan: BilanData; annees: numbe
   ]
     .filter(Boolean)
     .join(" ");
+  const couverture = texteCouverture(bilan.suivi);
   const margePct = t.marge_brute.total !== null && t.base_marge.total ? Math.round((t.marge_brute.total / t.base_marge.total) * 100) : null;
   const noteMarge = `Coûts non saisis avant le ${dateLongue(r.date_cout_fiable)} : la marge porte uniquement sur la période fiable${
     t.couverture_cout_plateforme_pct !== null ? ` (${t.couverture_cout_plateforme_pct} % des ventes plateforme ont un coût connu)` : ""
@@ -195,14 +138,11 @@ export function BilanScreen({ bilan, annees }: { bilan: BilanData; annees: numbe
       valeur: fcfa(t.remboursements.total),
       sous: t.remboursements.total !== null ? "Loyverse uniquement" : "non enregistrés par la plateforme",
     },
-    { titre: "Coût des marchandises", valeur: t.cout_marchandises.total === null ? "coûts non saisis" : fcfa(t.cout_marchandises.total), sous: "période fiable" },
     {
-      titre: "Marge brute",
-      valeur: t.marge_brute.total === null ? "coûts non saisis" : fcfa(t.marge_brute.total),
-      sous: margePct !== null ? `${margePct} % de la période fiable` : undefined,
+      titre: "Dépenses enregistrées",
+      valeur: fcfa(t.depenses),
+      sous: `plateforme ${fcfa(t.depenses_plateforme)} · Defter ${fcfa(t.depenses_defter)}`,
     },
-    { titre: "Dépenses", valeur: fcfa(t.depenses), sous: t.depenses_credit ? `dont payées à crédit : ${fcfa(t.depenses_credit)}` : depuis },
-    { titre: "Bénéfice net", valeur: fcfa(t.benefice_net), sous: `ventes moins dépenses, ${depuis}` },
     { titre: "Jours d'activité", valeur: nb(t.jours_activite), sous: t.moyenne_jour !== null ? `${fcfa(t.moyenne_jour)} par jour en moyenne` : undefined },
     { titre: "Commandes", valeur: nb(t.commandes), sous: `${depuis} (Loyverse ne fournit pas les reçus)` },
     {
@@ -238,7 +178,22 @@ export function BilanScreen({ bilan, annees }: { bilan: BilanData; annees: numbe
       out.push([titre], entetes, ...lignes, []);
     };
 
-    out.push([`Bilan annuel CHIVI ${bilan.annee}`], [bandeau], []);
+    const res = calculerResultat(bilan, inclureEcarts);
+    const ecarts = bilan.ecarts_caisse;
+    out.push([`Bilan annuel CHIVI ${bilan.annee}`], [bandeau], [couverture], []);
+    bloc(
+      `Résultat (écarts de caisse ${inclureEcarts ? "inclus" : "non inclus"})`,
+      ["Indicateur", "FCFA"],
+      [
+        ["Ventes nettes", t.ventes_nettes.total],
+        ["Dépenses enregistrées", res.depenses],
+        ["Résultat enregistré (partiel)", res.resultat],
+        ["Solde de caisse réel au 31 décembre", bilan.solde_caisse_reel],
+        ["Dépenses non enregistrées à expliquer", res.aExpliquer],
+        ["Dettes connues", bilan.dettes.total],
+      ]
+    );
+    out.push([res.phrase], []);
     bloc(
       "Chiffres clés (FCFA)",
       ["Indicateur", "Loyverse", "Plateforme", "Total"],
@@ -253,16 +208,13 @@ export function BilanScreen({ bilan, annees }: { bilan: BilanData; annees: numbe
             ["Marge brute (période fiable)", t.marge_brute],
           ] as const
         ).map(([nom, v]) => [nom, v.loyverse, v.plateforme, v.total]),
-        ["Dépenses", null, t.depenses, t.depenses],
-        ["dont payées à crédit", null, t.depenses_credit, t.depenses_credit],
-        ["Bénéfice net", null, t.benefice_net, t.benefice_net],
         ["Jours d'activité", null, null, t.jours_activite],
         ["Commandes", null, t.commandes, t.commandes],
       ]
     );
     bloc(
       "Par mois",
-      ["Mois", "État", "Loyverse", "Plateforme", "Commandes", "Dépenses"],
+      ["Mois", "État des ventes", "Loyverse", "Plateforme", "Commandes", "Dépenses enregistrées"],
       bilan.mois.map((m) => [MOIS[m.mois - 1], ETATS[m.etat], m.loyverse, m.plateforme, m.commandes, m.depenses])
     );
     if (bilan.jours_non_enregistres.length) {
@@ -302,7 +254,40 @@ export function BilanScreen({ bilan, annees }: { bilan: BilanData; annees: numbe
     bloc(`Zones (${depuis})`, ["Zone", "Commandes", "Ventes nettes"], bilan.zones.map((z) => [z.zone ?? "Non renseignée", z.commandes, z.ventes_nettes]));
     bloc(`Paiements (${depuis})`, ["Mode", "Commandes", "Ventes nettes"], bilan.paiements.map((p) => [PAIEMENTS[p.mode] ?? p.mode, p.commandes, p.ventes_nettes]));
     bloc("Heures (commandes prises en direct)", ["Heure", "Commandes", "Ventes nettes"], bilan.heures.map((h) => [`${h.heure} h`, h.commandes, h.ventes_nettes]));
-    bloc(`Dépenses par catégorie (${depuis})`, ["Catégorie", "Montant"], bilan.depenses_categories.map((d) => [CATEGORIES[d.categorie] ?? d.categorie, d.montant]));
+    bloc(
+      "Dépenses par catégorie",
+      ["Catégorie", "Plateforme", "Defter", "Total"],
+      bilan.depenses_categories.map((d) => [d.categorie, d.plateforme, d.defter, d.montant])
+    );
+    bloc(
+      "Salaires par mois de paiement",
+      ["Mois", "Defter", "Plateforme"],
+      moisSalaireAffiches(bilan).map((s) => [MOIS[s.mois - 1], s.defter ?? 0, s.plateforme ?? 0])
+    );
+    if (ecarts) {
+      bloc(
+        "Écarts de caisse non détaillés (hors résultat principal)",
+        ["Ligne", "Date", "Montant"],
+        [
+          ...ecarts.lignes.map((l) => [l.description, l.date, l.montant]),
+          ["Moins les rajouts de caisse non retenus", null, -ecarts.rajouts],
+          ["Écart net", null, ecarts.net],
+        ]
+      );
+    }
+    bloc(
+      "Dettes",
+      ["Dette", "Date", "Montant", "Remboursé"],
+      [
+        ...bilan.dettes.avances.map((a) => [`Avance de Romuald : ${a.libelle}`, a.date, a.montant, a.rembourse ? "oui" : "non"]),
+        ["Achats à crédit de la plateforme", "", bilan.dettes.credit, ""],
+        ["Dû au livreur (hors bilan)", "", bilan.dettes.livreur, ""],
+        ["Total des dettes", "", bilan.dettes.total, ""],
+      ]
+    );
+    if (bilan.doublons_ecartes.length) {
+      bloc("Saisies Finance écartées (déjà dans le cahier)", ["Libellé", "Date", "Montant"], bilan.doublons_ecartes.map((x) => [x.description ?? "", x.date, x.montant]));
+    }
 
     // BOM + point-virgule : ouverture directe dans Excel en français.
     const csv = "﻿" + out.map((l) => l.map(cellule).join(";")).join("\r\n");
@@ -321,6 +306,7 @@ export function BilanScreen({ bilan, annees }: { bilan: BilanData; annees: numbe
       <div className="hidden print:block text-2xl font-bold text-maroon mb-2">CHIVI — Bilan annuel {bilan.annee}</div>
 
       <div className="rounded-2xl bg-[#fff3cf] border border-[#eccf7a] px-4 py-3 text-base font-semibold text-maroon">{bandeau}</div>
+      {!vide && <div className="mt-2 rounded-2xl bg-white border-2 border-chilli px-4 py-3 text-lg font-bold text-maroon">{couverture}</div>}
 
       <div className="flex flex-wrap items-center justify-between gap-3 mt-3 print:hidden">
         <div className="flex flex-wrap items-center gap-2">
@@ -357,6 +343,8 @@ export function BilanScreen({ bilan, annees }: { bilan: BilanData; annees: numbe
         <div className={`${CARTE} mt-4 text-base text-ink`}>Aucune donnée pour l&apos;année {bilan.annee}.</div>
       ) : (
         <>
+          <EnTeteResultat bilan={bilan} inclureEcarts={inclureEcarts} changerEcarts={setInclureEcarts} />
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
             {cartes.map((c) => (
               <div key={c.titre} className={CARTE}>
@@ -368,7 +356,20 @@ export function BilanScreen({ bilan, annees }: { bilan: BilanData; annees: numbe
               </div>
             ))}
           </div>
-          <p className="text-sm text-[#8a7f6e] mt-2">{noteMarge}</p>
+
+          <Section titre="Marge théorique sur les plats" note="Estimation à partir des coûts par plat. Elle ne fait pas partie du résultat enregistré.">
+            <Tableau
+              entetes={["Indicateur", "Loyverse", "Plateforme", "Total"]}
+              lignes={[
+                ["Coût des marchandises", fcfa(t.cout_marchandises.loyverse), fcfa(t.cout_marchandises.plateforme), fcfa(t.cout_marchandises.total)],
+                ["Marge brute", fcfa(t.marge_brute.loyverse), fcfa(t.marge_brute.plateforme), fcfa(t.marge_brute.total)],
+              ]}
+            />
+            <p className="text-sm text-[#8a7f6e] mt-2">
+              {margePct !== null ? `${margePct} % de marge sur la période fiable. ` : ""}
+              {noteMarge}
+            </p>
+          </Section>
 
           <Section titre="Ventes nettes par mois">
             <Legende grise={bilan.mois.some((m) => m.etat === "non_enregistre") || bilan.jours_non_enregistres.length > 0} />
@@ -532,34 +533,7 @@ export function BilanScreen({ bilan, annees }: { bilan: BilanData; annees: numbe
             </div>
           </Section>
 
-          <Section titre="Dépenses et bénéfice net" note={`Module Finance, ${depuis}. Les achats à crédit sont inclus, les prêts exclus.`}>
-            <Tableau
-              entetes={["Mois", "Ventes plateforme", "Dépenses", "Bénéfice net"]}
-              vide="Non disponible pour cette année."
-              lignes={bilan.mois
-                .filter((m) => m.plateforme !== null || m.depenses !== null)
-                .map((m) => [
-                  MOIS[m.mois - 1],
-                  fcfa(m.plateforme),
-                  fcfa(m.depenses),
-                  fcfa(m.plateforme !== null && m.depenses !== null ? m.plateforme - m.depenses : null),
-                ])}
-            />
-            {!!t.depenses_credit && (
-              <p className="text-base text-ink mt-3">
-                Total des dépenses : {fcfa(t.depenses)}, dont payées à crédit : {fcfa(t.depenses_credit)}.
-              </p>
-            )}
-            {bilan.depenses_categories.length > 0 && (
-              <div className="mt-4">
-                <h3 className="font-bold text-base text-ink mb-1">Par catégorie</h3>
-                <Tableau entetes={["Catégorie", "Montant"]} lignes={bilan.depenses_categories.map((d) => [CATEGORIES[d.categorie] ?? d.categorie, fcfa(d.montant)])} />
-              </div>
-            )}
-            <p className="text-sm text-[#8a7f6e] mt-3">
-              Bénéfice net = ventes moins dépenses saisies. Le coût des marchandises n&apos;est pas retiré une seconde fois : les achats sont déjà dans les dépenses.
-            </p>
-          </Section>
+          <SectionsDepenses bilan={bilan} inclureEcarts={inclureEcarts} />
         </>
       )}
     </div>

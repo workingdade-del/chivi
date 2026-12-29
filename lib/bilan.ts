@@ -31,9 +31,12 @@ export interface BilanData {
     base_marge: ParSource;
     couverture_cout_plateforme_pct: N;
     depenses: N;
+    depenses_plateforme: N;
+    depenses_defter: N;
     /** Part des dépenses payées à crédit (compte « Dettes »). */
     depenses_credit: N;
-    benefice_net: N;
+    /** Ventes nettes totales moins dépenses enregistrées. */
+    resultat: N;
     commandes: N;
     jours_activite: N;
     moyenne_jour: N;
@@ -57,10 +60,34 @@ export interface BilanData {
   paiements: { mode: string; commandes: number; ventes_nettes: number }[];
   heures: { heure: number; commandes: number; ventes_nettes: number }[];
   commandes_avec_heure: number;
-  depenses_categories: { categorie: string; montant: number }[];
+  depenses_categories: { categorie: string; montant: number; defter: number; plateforme: number }[];
+  suivi: {
+    defter_debut: string | null;
+    defter_fin: string | null;
+    plateforme_debut: string | null;
+    plateforme_fin: string | null;
+    non_enregistre: { debut: string; fin: string }[];
+  };
+  /** Lignes du cahier classées « séparé » : hors résultat principal. */
+  ecarts_caisse: {
+    sorties: number;
+    rajouts: number;
+    net: number;
+    lignes: { date: string; description: string; montant: number }[];
+  } | null;
+  dettes: {
+    avances: { ligne_defter: string; date: string; montant: number; rembourse: boolean; libelle: string }[];
+    avances_dues: number;
+    credit: number;
+    livreur: number;
+    total: number;
+  };
+  salaires: { mois: number; defter: N; plateforme: N }[];
+  solde_caisse_reel: number;
+  doublons_ecartes: { date: string; montant: number; description: string | null }[];
 }
 
-/** Tout le bilan est calculé côté base (fonction bilan_annuel, migration 0050). */
+/** Tout le bilan est calculé côté base (fonction bilan_annuel, migrations 0050 puis 0056). */
 export async function getBilan(annee: number): Promise<{ data: BilanData | null; error: string | null }> {
   const supabase = createClient();
   // La fonction n'est pas décrite dans les types générés : on précise sa signature ici.

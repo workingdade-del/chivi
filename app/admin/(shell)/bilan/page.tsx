@@ -15,11 +15,12 @@ export default async function AdminBilanPage({ searchParams }: { searchParams: {
 
   const { data, error } = await getBilan(annee);
 
-  if (!data) {
+  // Sans « suivi », la base répond encore avec l'ancienne version de la fonction.
+  if (!data?.suivi) {
     return (
       <div className="bg-white border border-[#ece2cd] rounded-2xl p-6 text-base text-ink max-w-2xl">
         <div className="font-bold text-lg text-maroon mb-2">Bilan indisponible</div>
-        <p>Vérifiez que la migration 0050_bilan_annuel.sql a bien été appliquée dans Supabase, puis rechargez la page.</p>
+        <p>Vérifiez que la migration 0056_depenses_defter.sql a bien été appliquée dans Supabase, puis rechargez la page.</p>
         {error && <p className="mt-3 text-sm text-[#9a8b78] break-words">Détail technique : {error}</p>}
       </div>
     );
